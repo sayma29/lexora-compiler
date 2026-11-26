@@ -61,7 +61,12 @@ SymbolTable *symbol_table_create(void)
     }
 
     table->next_scope_id = 1;
-    table->current_scope = create_scope(0, NULL);
+
+    Scope *global_scope = create_scope(0, NULL);
+
+    table->current_scope = global_scope;
+    table->all_scopes = global_scope;
+    table->last_scope = global_scope;
 
     return table;
 }
@@ -69,13 +74,17 @@ SymbolTable *symbol_table_create(void)
 /* Enter a new nested scope */
 void symbol_table_enter_scope(SymbolTable *table)
 {
-    if (table == NULL)
+    if (table == NULL || table->current_scope == NULL)
         return;
 
     Scope *new_scope = create_scope(
         table->next_scope_id++,
         table->current_scope
     );
+
+    /* Keep the new scope in the complete scope list */
+    table->last_scope->next = new_scope;
+    table->last_scope = new_scope;
 
     table->current_scope = new_scope;
 }
@@ -86,26 +95,16 @@ void symbol_table_exit_scope(SymbolTable *table)
     if (table == NULL || table->current_scope == NULL)
         return;
 
-    /* Do not remove the global scope */
+    /* Do not exit the global scope */
     if (table->current_scope->parent == NULL)
         return;
 
-    Scope *old_scope = table->current_scope;
-
-    table->current_scope = old_scope->parent;
-
-    Symbol *symbol = old_scope->symbols;
-
-    while (symbol != NULL) {
-        Symbol *next_symbol = symbol->next;
-
-        free(symbol->name);
-        free(symbol);
-
-        symbol = next_symbol;
-    }
-
-    free(old_scope);
+    /*
+     * Restore the parent scope.
+     * Do not free the exited scope because it must
+     * remain available for final symbol table printing.
+     */
+    table->current_scope = table->current_scope->parent;
 }
 
 /* Insert a variable into the current scope */
@@ -148,7 +147,7 @@ int symbol_table_insert(SymbolTable *table,
     return 1;
 }
 
-/* Search for a variable in current and parent scopes */
+/* Search current and parent scopes */
 Symbol *symbol_table_lookup(SymbolTable *table,
                             const char *name)
 {
@@ -158,7 +157,6 @@ Symbol *symbol_table_lookup(SymbolTable *table,
     Scope *scope = table->current_scope;
 
     while (scope != NULL) {
-
         Symbol *symbol = scope->symbols;
 
         while (symbol != NULL) {
@@ -168,41 +166,13 @@ Symbol *symbol_table_lookup(SymbolTable *table,
             symbol = symbol->next;
         }
 
-        /* Search in the parent scope */
         scope = scope->parent;
     }
 
     return NULL;
 }
 
-/* Print scopes from outermost to innermost */
-static void print_scope(Scope *scope)
-{
-    if (scope == NULL)
-        return;
-
-    print_scope(scope->parent);
-
-    printf("\nScope ID: %d\n", scope->scope_id);
-    printf("-------------------------\n");
-
-    Symbol *symbol = scope->symbols;
-
-    if (symbol == NULL) {
-        printf("No variables declared.\n");
-    }
-
-    while (symbol != NULL) {
-        printf("Name: %s | Type: %s | Line: %d\n",
-               symbol->name,
-               get_type_name(symbol->type),
-               symbol->line_declared);
-
-        symbol = symbol->next;
-    }
-}
-
-/* Display the symbol table */
+/* Print all scopes in creation order */
 void symbol_table_print(SymbolTable *table)
 {
     if (table == NULL)
@@ -210,21 +180,49 @@ void symbol_table_print(SymbolTable *table)
 
     printf("\n========== SYMBOL TABLE ==========\n");
 
-    print_scope(table->current_scope);
+    Scope *scope = table->all_scopes;
+
+    while (scope != NULL) {
+        printf("\nScope ID: %d", scope->scope_id);
+
+        if (scope->parent != NULL)
+            printf(" | Parent Scope: %d", scope->parent->scope_id);
+        else
+            printf(" | Global Scope");
+
+        printf("\n-------------------------\n");
+
+        Symbol *symbol = scope->symbols;
+
+        if (symbol == NULL) {
+            printf("No variables declared.\n");
+        }
+
+        while (symbol != NULL) {
+            printf("Name: %s | Type: %s | Line: %d\n",
+                   symbol->name,
+                   get_type_name(symbol->type),
+                   symbol->line_declared);
+
+            symbol = symbol->next;
+        }
+
+        scope = scope->next;
+    }
 
     printf("\n==================================\n");
 }
 
-/* Free all remaining scopes and symbols */
+/* Free all scopes and symbols */
 void symbol_table_free(SymbolTable *table)
 {
     if (table == NULL)
         return;
 
-    while (table->current_scope != NULL) {
+    Scope *scope = table->all_scopes;
 
-        Scope *scope = table->current_scope;
-        table->current_scope = scope->parent;
+    while (scope != NULL) {
+        Scope *next_scope = scope->next;
 
         Symbol *symbol = scope->symbols;
 
@@ -238,6 +236,7 @@ void symbol_table_free(SymbolTable *table)
         }
 
         free(scope);
+        scope = next_scope;
     }
 
     free(table);

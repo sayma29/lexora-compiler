@@ -19,6 +19,8 @@ typedef struct Scope {
     struct Scope *parent;
 
     Symbol *symbols;
+
+    /* Link to the next scope in the complete scope list */
     struct Scope *next;
 
 } Scope;
@@ -27,6 +29,11 @@ typedef struct Scope {
 typedef struct SymbolTable {
     Scope *current_scope;
     int next_scope_id;
+
+    /* Keeps every created scope for final printing */
+    Scope *all_scopes;
+    Scope *last_scope;
+
 } SymbolTable;
 
 /* Symbol table functions */
