@@ -1,0 +1,5 @@
+bool b;
+int x;
+
+b = true;
+x = b + 10;
