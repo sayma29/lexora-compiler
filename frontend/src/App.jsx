@@ -21,26 +21,22 @@ int main() {
     public static void main(String[] args) {
         System.out.println("Hello, Lexora!");
     }
-}`,
-  MiniLang: `int x = 10;
-int y = 20;
-int sum = x + y;
-
-print(sum);`
+}`
 }
 
 const editorLanguages = {
   C: 'c',
   'C++': 'cpp',
-  Java: 'java',
-  MiniLang: 'cpp'
+  Java: 'java'
 }
 
 function App() {
   const [language, setLanguage] = useState('C++')
   const [code, setCode] = useState(samples['C++'])
   const [input, setInput] = useState('')
-  const [output, setOutput] = useState('Your program output will appear here.')
+  const [output, setOutput] = useState(
+    'Your program output will appear here.'
+  )
   const [hasRun, setHasRun] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -52,25 +48,46 @@ function App() {
   }
 
   const handleRun = async () => {
+    if (!code.trim()) {
+      setOutput('Please write some code first.')
+      return
+    }
+
     setLoading(true)
     setHasRun(true)
-    setOutput('Connecting to Lexora backend...')
+    setOutput('Compiling and running your code...')
 
     try {
-      const response = await fetch('http://localhost:5000/health')
+      const response = await fetch('http://127.0.0.1:5000/run', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          language,
+          code,
+          input
+        })
+      })
+
       const data = await response.json()
 
-      if (response.ok && data.status === 'OK') {
-        setOutput(
-          'Backend connected successfully!\n' +
-          'Project: ' + data.project + '\n\n' +
-          'Execution engine integration is the next step.'
-        )
-      } else {
-        setOutput('Backend connection failed.')
+      if (!response.ok) {
+        setOutput(data.output || 'Request failed.')
+        return
       }
+
+      setOutput(
+        (data.success
+          ? 'Execution successful\n\n'
+          : 'Execution failed\n\n') +
+        (data.output || 'No output received.')
+      )
     } catch (error) {
-      setOutput('Cannot connect to backend. Please make sure the server is running.')
+      setOutput(
+        'Cannot connect to Lexora backend.\n' +
+        'Please make sure the backend server is running.'
+      )
     } finally {
       setLoading(false)
     }
@@ -110,6 +127,7 @@ function App() {
             <span className="breadcrumb-separator"> / </span>
             <strong>Online Compiler</strong>
           </div>
+
           <div className="status">
             <span className="status-dot"></span>
             Compiler workspace
@@ -129,21 +147,27 @@ function App() {
             <div className="file-tab">
               <span className="file-dot"></span>
               <span>
-                main.{language === 'C' ? 'c' : language === 'C++' ? 'cpp' : language === 'Java' ? 'java' : 'mc'}
+                main.
+                {language === 'C'
+                  ? 'c'
+                  : language === 'C++'
+                    ? 'cpp'
+                    : 'java'}
               </span>
             </div>
 
             <div className="toolbar-actions">
               <label htmlFor="language">Language</label>
+
               <select
                 id="language"
                 value={language}
                 onChange={(e) => changeLanguage(e.target.value)}
+                disabled={loading}
               >
                 <option>C</option>
                 <option>C++</option>
                 <option>Java</option>
-                <option>MiniLang</option>
               </select>
 
               <button
@@ -151,7 +175,7 @@ function App() {
                 onClick={handleRun}
                 disabled={loading}
               >
-                {loading ? 'Connecting...' : '▶ Run Code'}
+                {loading ? 'Running...' : '▶ Run Code'}
               </button>
             </div>
           </div>
@@ -159,7 +183,9 @@ function App() {
           <div className="editor-panel">
             <div className="panel-heading">
               <span>CODE EDITOR</span>
-              <span className="editor-hint">Monaco Editor · {language}</span>
+              <span className="editor-hint">
+                Monaco Editor · {language}
+              </span>
             </div>
 
             <div className="editor">
@@ -192,6 +218,7 @@ function App() {
                 <span>CUSTOM INPUT</span>
                 <span className="muted">STDIN</span>
               </div>
+
               <textarea
                 className="input-area"
                 placeholder="Enter your input here..."
@@ -203,11 +230,16 @@ function App() {
             <section className="output-panel">
               <div className="panel-heading">
                 <span>OUTPUT</span>
-                <span className="muted">{hasRun ? 'STATUS' : 'CONSOLE'}</span>
+                <span className="muted">
+                  {hasRun ? 'STATUS' : 'CONSOLE'}
+                </span>
               </div>
+
               <div className="output-content">
                 <span className="output-symbol">&gt;_</span>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{output}</p>
+                <p style={{ whiteSpace: 'pre-wrap' }}>
+                  {output}
+                </p>
               </div>
             </section>
           </div>
