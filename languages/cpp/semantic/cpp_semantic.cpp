@@ -1,7 +1,7 @@
-
 #include <iostream>
 #include <cstdlib>
 #include <cstring>
+
 #include "../parser/cpp_parser.h"
 #include "../symbol_table/cpp_symbol_table.h"
 #include "cpp_semantic.h"
@@ -10,9 +10,26 @@ static int errors = 0;
 
 static bool is_number(const char *value) {
     if (!value || !*value) return false;
+
     char *end = nullptr;
     std::strtod(value, &end);
+
     return end && *end == '\0';
+}
+
+static bool is_operator(const char *value) {
+    const char *operators[] = {
+        "NEG", "!", "+", "-", "*", "/", "%",
+        "==", "!=", ">", "<", ">=", "<=",
+        "&&", "||", "++", "--"
+    };
+
+    for (const char *op : operators) {
+        if (std::strcmp(value, op) == 0)
+            return true;
+    }
+
+    return false;
 }
 
 static void check_expression(CPPNode *node, CPPSymbolTable *table) {
@@ -23,25 +40,12 @@ static void check_expression(CPPNode *node, CPPSymbolTable *table) {
         !is_number(node->value) &&
         std::strcmp(node->value, "true") != 0 &&
         std::strcmp(node->value, "false") != 0 &&
-        std::strcmp(node->value, "NEG") != 0 &&
-        std::strcmp(node->value, "!") != 0 &&
-        std::strcmp(node->value, "+") != 0 &&
-        std::strcmp(node->value, "-") != 0 &&
-        std::strcmp(node->value, "*") != 0 &&
-        std::strcmp(node->value, "/") != 0 &&
-        std::strcmp(node->value, "%") != 0 &&
-        std::strcmp(node->value, "==") != 0 &&
-        std::strcmp(node->value, "!=") != 0 &&
-        std::strcmp(node->value, ">") != 0 &&
-        std::strcmp(node->value, "<") != 0 &&
-        std::strcmp(node->value, ">=") != 0 &&
-        std::strcmp(node->value, "<=") != 0 &&
-        std::strcmp(node->value, "&&") != 0 &&
-        std::strcmp(node->value, "||") != 0) {
+        !is_operator(node->value)) {
 
         if (!cpp_lookup_symbol(table, node->value)) {
-            std::cerr << "Semantic Error: Undeclared variable '"
-                      << node->value << "'\n";
+            std::cerr
+                << "Semantic Error: Undeclared variable '"
+                << node->value << "'\n";
             errors++;
         }
     }
@@ -54,6 +58,7 @@ static void analyze_node(CPPNode *node, CPPSymbolTable *table) {
     if (!node) return;
 
     switch (node->type) {
+
         case CPP_NODE_PROGRAM:
             analyze_node(node->left, table);
             break;
@@ -65,36 +70,45 @@ static void analyze_node(CPPNode *node, CPPSymbolTable *table) {
             break;
 
         case CPP_NODE_DECLARATION: {
-            CPPNode *identifier = node->left;
-            while (identifier && identifier->next)
-                identifier = identifier->next;
+            CPPNode *identifier = node->right;
 
             if (identifier && identifier->value[0]) {
-                if (!cpp_insert_symbol(table, identifier->value, node->value)) {
-                    std::cerr << "Semantic Error: Duplicate declaration of '"
-                              << identifier->value << "'\n";
+                if (!cpp_insert_symbol(
+                        table,
+                        identifier->value,
+                        node->value)) {
+
+                    std::cerr
+                        << "Semantic Error: Duplicate declaration of '"
+                        << identifier->value << "'\n";
                     errors++;
                 }
+            } else {
+                std::cerr << "Semantic Error: Invalid declaration\n";
+                errors++;
             }
 
-            if (node->left && node->left != identifier)
-                check_expression(node->left, table);
+            // Check initializer, if present.
+            check_expression(node->left, table);
             break;
         }
 
         case CPP_NODE_ASSIGNMENT:
             if (!cpp_lookup_symbol(table, node->value)) {
-                std::cerr << "Semantic Error: Undeclared variable '"
-                          << node->value << "'\n";
+                std::cerr
+                    << "Semantic Error: Undeclared variable '"
+                    << node->value << "'\n";
                 errors++;
             }
+
             check_expression(node->left, table);
             break;
 
         case CPP_NODE_INPUT:
             if (!cpp_lookup_symbol(table, node->value)) {
-                std::cerr << "Semantic Error: Input variable '"
-                          << node->value << "' is not declared\n";
+                std::cerr
+                    << "Semantic Error: Input variable '"
+                    << node->value << "' is not declared\n";
                 errors++;
             }
             break;
@@ -113,11 +127,13 @@ static void analyze_node(CPPNode *node, CPPSymbolTable *table) {
             break;
     }
 
+    // Process the next statement in the same statement list.
     analyze_node(node->next, table);
 }
 
 int cpp_semantic_analyze(CPPNode *root, CPPSymbolTable *table) {
     errors = 0;
+
     cpp_symbol_table_init(table);
 
     std::cout << "\nSemantic Analysis\n";
@@ -130,7 +146,9 @@ int cpp_semantic_analyze(CPPNode *root, CPPSymbolTable *table) {
         return 1;
     }
 
-    std::cout << "Semantic Analysis: FAILED ("
-              << errors << " error(s))\n";
+    std::cout
+        << "Semantic Analysis: FAILED ("
+        << errors << " error(s))\n";
+
     return 0;
 }

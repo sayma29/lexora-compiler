@@ -17,6 +17,15 @@ CHARACTER   \'([^\'\\]|\\.)\'
 
 %%
 
+^[ \t]*#[ \t]*include[ \t]*[<"][^>"]+[>"][ \t]* {
+    /* Ignore include directives during syntax analysis.
+       Original source is retained for native compilation. */
+}
+
+"using"[ \t]+"namespace"[ \t]+"std"[ \t]*";" {
+    /* Accept standard namespace declaration. */
+}
+
 "int"           { return INT; }
 "float"         { return FLOAT; }
 "double"        { return DOUBLE; }

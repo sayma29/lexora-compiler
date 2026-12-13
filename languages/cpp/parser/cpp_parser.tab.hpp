@@ -45,9 +45,9 @@
 extern int yydebug;
 #endif
 /* "%code requires" blocks.  */
-#line 2 "languages/cpp/parser/cpp_parser.y"
+#line 1 "languages/cpp/parser/cpp_parser.y"
 
-#include "cpp_parser.h"
+    #include "cpp_parser.h"
 
 #line 53 "languages/cpp/parser/cpp_parser.tab.hpp"
 
@@ -80,23 +80,23 @@ extern int yydebug;
     ENDL = 275,                    /* ENDL  */
     TRUE = 276,                    /* TRUE  */
     FALSE = 277,                   /* FALSE  */
-    PLUS = 278,                    /* PLUS  */
-    MINUS = 279,                   /* MINUS  */
-    MULTIPLY = 280,                /* MULTIPLY  */
-    DIVIDE = 281,                  /* DIVIDE  */
-    MODULO = 282,                  /* MODULO  */
-    ASSIGN = 283,                  /* ASSIGN  */
-    EQ = 284,                      /* EQ  */
-    NE = 285,                      /* NE  */
-    GT = 286,                      /* GT  */
-    LT = 287,                      /* LT  */
-    GE = 288,                      /* GE  */
-    LE = 289,                      /* LE  */
-    AND = 290,                     /* AND  */
-    OR = 291,                      /* OR  */
-    NOT = 292,                     /* NOT  */
-    INCREMENT = 293,               /* INCREMENT  */
-    DECREMENT = 294,               /* DECREMENT  */
+    ASSIGN = 278,                  /* ASSIGN  */
+    PLUS = 279,                    /* PLUS  */
+    MINUS = 280,                   /* MINUS  */
+    MULTIPLY = 281,                /* MULTIPLY  */
+    DIVIDE = 282,                  /* DIVIDE  */
+    MODULO = 283,                  /* MODULO  */
+    INCREMENT = 284,               /* INCREMENT  */
+    DECREMENT = 285,               /* DECREMENT  */
+    EQ = 286,                      /* EQ  */
+    NE = 287,                      /* NE  */
+    GT = 288,                      /* GT  */
+    LT = 289,                      /* LT  */
+    GE = 290,                      /* GE  */
+    LE = 291,                      /* LE  */
+    AND = 292,                     /* AND  */
+    OR = 293,                      /* OR  */
+    NOT = 294,                     /* NOT  */
     INSERTION = 295,               /* INSERTION  */
     EXTRACTION = 296,              /* EXTRACTION  */
     SEMICOLON = 297,               /* SEMICOLON  */
@@ -106,8 +106,8 @@ extern int yydebug;
     LBRACE = 301,                  /* LBRACE  */
     RBRACE = 302,                  /* RBRACE  */
     INVALID = 303,                 /* INVALID  */
-    UMINUS = 304,                  /* UMINUS  */
-    LOWER_THAN_ELSE = 305          /* LOWER_THAN_ELSE  */
+    LOWER_THAN_ELSE = 304,         /* LOWER_THAN_ELSE  */
+    UMINUS = 305                   /* UMINUS  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -116,7 +116,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 54 "languages/cpp/parser/cpp_parser.y"
+#line 49 "languages/cpp/parser/cpp_parser.y"
 
     char *str;
     CPPNode *node;

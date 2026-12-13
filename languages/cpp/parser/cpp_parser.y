@@ -1,16 +1,16 @@
-
 %code requires {
-#include "cpp_parser.h"
+    #include "cpp_parser.h"
 }
 
 %{
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include "cpp_parser.h"
 
 int yylex(void);
-void yyerror(const char *message);
+void yyerror(const char *s);
 
 CPPNode *cpp_root = NULL;
 
@@ -19,14 +19,14 @@ static CPPNode *make_node(CPPNodeType type, const char *value,
     CPPNode *node = (CPPNode *)calloc(1, sizeof(CPPNode));
 
     if (!node) {
-        perror("Memory allocation failed");
-        exit(EXIT_FAILURE);
+        fprintf(stderr, "Memory allocation failed\n");
+        exit(1);
     }
 
     node->type = type;
 
     if (value)
-        snprintf(node->value, sizeof(node->value), "%s", value);
+        strncpy(node->value, value, sizeof(node->value) - 1);
 
     node->left = left;
     node->right = right;
@@ -37,12 +37,7 @@ static CPPNode *make_node(CPPNodeType type, const char *value,
 static void append_node(CPPNode *parent, CPPNode *child) {
     if (!parent || !child) return;
 
-    if (!parent->left) {
-        parent->left = child;
-        return;
-    }
-
-    CPPNode *current = parent->left;
+    CPPNode *current = parent;
 
     while (current->next)
         current = current->next;
@@ -60,22 +55,32 @@ static void append_node(CPPNode *parent, CPPNode *child) {
 
 %token INT FLOAT DOUBLE CHAR BOOL VOID
 %token IF ELSE WHILE FOR RETURN
-%token COUT CIN ENDL TRUE FALSE
+%token COUT CIN ENDL
+%token TRUE FALSE
 
-%token PLUS MINUS MULTIPLY DIVIDE MODULO ASSIGN
-%token EQ NE GT LT GE LE AND OR NOT
+%token ASSIGN
+%token PLUS MINUS MULTIPLY DIVIDE MODULO
 %token INCREMENT DECREMENT
+
+%token EQ NE GT LT GE LE
+%token AND OR NOT
+
 %token INSERTION EXTRACTION
 
-%token SEMICOLON COMMA LPAREN RPAREN LBRACE RBRACE
+%token SEMICOLON COMMA
+%token LPAREN RPAREN LBRACE RBRACE
 %token INVALID
 
-%type <node> program statement_list statement
-%type <node> declaration assignment block
-%type <node> expression condition
-%type <node> if_statement while_statement for_statement
-%type <node> output_statement input_statement
-%type <node> return_statement for_init optional_expression
+%type <node> program function block statement_list statement
+%type <node> declaration assignment if_statement
+%type <node> while_statement for_statement for_init
+%type <node> for_update optional_expression
+%type <node> output_statement output_items output_item
+%type <node> input_statement return_statement
+%type <node> expression
+
+%nonassoc LOWER_THAN_ELSE
+%nonassoc ELSE
 
 %left OR
 %left AND
@@ -83,20 +88,30 @@ static void append_node(CPPNode *parent, CPPNode *child) {
 %left GT LT GE LE
 %left PLUS MINUS
 %left MULTIPLY DIVIDE MODULO
-%right NOT UMINUS
-
-%nonassoc LOWER_THAN_ELSE
-%nonassoc ELSE
+%right NOT
+%right UMINUS
 
 %start program
 
 %%
 
 program:
+    function
+    {
+        cpp_root = make_node(CPP_NODE_PROGRAM, "PROGRAM", $1, NULL);
+        $$ = cpp_root;
+    }
+    ;
+
+function:
     INT IDENTIFIER LPAREN RPAREN block
     {
-        CPPNode *function = make_node(CPP_NODE_BLOCK, $2, $5, NULL);
-        cpp_root = make_node(CPP_NODE_PROGRAM, "PROGRAM", function, NULL);
+        $$ = make_node(CPP_NODE_BLOCK, $2, $5, NULL);
+        free($2);
+    }
+    | VOID IDENTIFIER LPAREN RPAREN block
+    {
+        $$ = make_node(CPP_NODE_BLOCK, $2, $5, NULL);
         free($2);
     }
     ;
@@ -109,18 +124,18 @@ block:
     ;
 
 statement_list:
-    %empty
+    statement_list statement
+    {
+        if (!$1)
+            $$ = $2;
+        else {
+            $$ = $1;
+            append_node($$, $2);
+        }
+    }
+    | %empty
     {
         $$ = NULL;
-    }
-    | statement_list statement
-    {
-        $$ = $1;
-
-        if (!$$)
-            $$ = $2;
-        else
-            append_node($$, $2);
     }
     ;
 
@@ -139,38 +154,62 @@ statement:
 declaration:
     INT IDENTIFIER SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "int", NULL, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "int", NULL, id);
         free($2);
     }
     | INT IDENTIFIER ASSIGN expression SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "int", $4, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "int", $4, id);
         free($2);
     }
     | FLOAT IDENTIFIER SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "float", NULL, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "float", NULL, id);
+        free($2);
+    }
+    | FLOAT IDENTIFIER ASSIGN expression SEMICOLON
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "float", $4, id);
         free($2);
     }
     | DOUBLE IDENTIFIER SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "double", NULL, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "double", NULL, id);
+        free($2);
+    }
+    | DOUBLE IDENTIFIER ASSIGN expression SEMICOLON
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "double", $4, id);
         free($2);
     }
     | CHAR IDENTIFIER SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "char", NULL, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "char", NULL, id);
+        free($2);
+    }
+    | CHAR IDENTIFIER ASSIGN expression SEMICOLON
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "char", $4, id);
         free($2);
     }
     | BOOL IDENTIFIER SEMICOLON
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "bool", NULL, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "bool", NULL, id);
+        free($2);
+    }
+    | BOOL IDENTIFIER ASSIGN expression SEMICOLON
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "bool", $4, id);
         free($2);
     }
     ;
@@ -196,39 +235,62 @@ assignment:
     ;
 
 if_statement:
-    IF LPAREN condition RPAREN statement %prec LOWER_THAN_ELSE
+    IF LPAREN expression RPAREN block %prec LOWER_THAN_ELSE
     {
         $$ = make_node(CPP_NODE_IF, "IF", $3, $5);
     }
-    | IF LPAREN condition RPAREN statement ELSE statement
+    | IF LPAREN expression RPAREN block ELSE block
     {
-        $$ = make_node(CPP_NODE_IF, "IF_ELSE", $3, $5);
-        $$->next = $7;
+        CPPNode *node = make_node(CPP_NODE_IF, "IF", $3, $5);
+        $5->next = $7;
+        $$ = node;
     }
     ;
 
 while_statement:
-    WHILE LPAREN condition RPAREN statement
+    WHILE LPAREN expression RPAREN block
     {
         $$ = make_node(CPP_NODE_WHILE_LOOP, "WHILE", $3, $5);
     }
     ;
 
 for_statement:
-    FOR LPAREN for_init SEMICOLON optional_expression SEMICOLON optional_expression RPAREN statement
+    FOR LPAREN for_init SEMICOLON optional_expression SEMICOLON for_update RPAREN block
     {
-        $$ = make_node(CPP_NODE_FOR_LOOP, "FOR", $3, $5);
+        CPPNode *node = make_node(CPP_NODE_FOR_LOOP, "FOR", $3, $5);
 
-        if ($3) $3->next = $7;
-        if ($7) $7->next = $9;
+        if ($5) {
+            $5->next = $7;
+
+            if ($7)
+                $7->next = $9;
+            else
+                $5->next = $9;
+
+        } else if ($3) {
+            $3->next = $7;
+
+            if ($7)
+                $7->next = $9;
+            else
+                $3->next = $9;
+
+        } else {
+            node->right = $7 ? $7 : $9;
+
+            if ($7)
+                $7->next = $9;
+        }
+
+        $$ = node;
     }
     ;
 
 for_init:
     INT IDENTIFIER ASSIGN expression
     {
-        $$ = make_node(CPP_NODE_DECLARATION, "int", $4, NULL);
-        append_node($$, make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL));
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $2, NULL, NULL);
+        $$ = make_node(CPP_NODE_DECLARATION, "int", $4, id);
         free($2);
     }
     | IDENTIFIER ASSIGN expression
@@ -242,24 +304,75 @@ for_init:
     }
     ;
 
-optional_expression:
-    expression { $$ = $1; }
-    | %empty { $$ = NULL; }
+for_update:
+    IDENTIFIER INCREMENT
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
+        $$ = make_node(CPP_NODE_EXPRESSION, "++", id, NULL);
+        free($1);
+    }
+    | IDENTIFIER DECREMENT
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
+        $$ = make_node(CPP_NODE_EXPRESSION, "--", id, NULL);
+        free($1);
+    }
+    | IDENTIFIER ASSIGN expression
+    {
+        $$ = make_node(CPP_NODE_ASSIGNMENT, $1, $3, NULL);
+        free($1);
+    }
+    | %empty
+    {
+        $$ = NULL;
+    }
     ;
 
+optional_expression:
+    expression
+    {
+        $$ = $1;
+    }
+    | %empty
+    {
+        $$ = NULL;
+    }
+    ;
+
+/* Chained cout output support */
+
 output_statement:
-    COUT INSERTION STRING_LITERAL SEMICOLON
+    COUT INSERTION output_items SEMICOLON
     {
-        $$ = make_node(CPP_NODE_OUTPUT, $3, NULL, NULL);
-        free($3);
+        $$ = $3;
     }
-    | COUT INSERTION expression SEMICOLON
+    ;
+
+output_items:
+    output_item
     {
-        $$ = make_node(CPP_NODE_OUTPUT, "COUT", $3, NULL);
+        $$ = $1;
     }
-    | COUT INSERTION ENDL SEMICOLON
+    | output_items INSERTION output_item
     {
-        $$ = make_node(CPP_NODE_OUTPUT, "NEWLINE", NULL, NULL);
+        $$ = $1;
+        append_node($$, $3);
+    }
+    ;
+
+output_item:
+    STRING_LITERAL
+    {
+        $$ = make_node(CPP_NODE_OUTPUT, $1, NULL, NULL);
+        free($1);
+    }
+    | expression
+    {
+        $$ = make_node(CPP_NODE_OUTPUT, "COUT", $1, NULL);
+    }
+    | ENDL
+    {
+        $$ = make_node(CPP_NODE_OUTPUT, "ENDL", NULL, NULL);
     }
     ;
 
@@ -282,10 +395,6 @@ return_statement:
     }
     ;
 
-condition:
-    expression { $$ = $1; }
-    ;
-
 expression:
     NUMBER
     {
@@ -293,6 +402,11 @@ expression:
         free($1);
     }
     | IDENTIFIER
+    {
+        $$ = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
+        free($1);
+    }
+    | CHAR_LITERAL
     {
         $$ = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
         free($1);
@@ -308,26 +422,6 @@ expression:
     | LPAREN expression RPAREN
     {
         $$ = $2;
-    }
-    | MINUS expression %prec UMINUS
-    {
-        $$ = make_node(CPP_NODE_EXPRESSION, "NEG", $2, NULL);
-    }
-    | NOT expression
-    {
-        $$ = make_node(CPP_NODE_EXPRESSION, "!", $2, NULL);
-    }
-    | IDENTIFIER INCREMENT
-    {
-        CPPNode *operand = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
-        $$ = make_node(CPP_NODE_EXPRESSION, "++", operand, NULL);
-        free($1);
-    }
-    | IDENTIFIER DECREMENT
-    {
-        CPPNode *operand = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
-        $$ = make_node(CPP_NODE_EXPRESSION, "--", operand, NULL);
-        free($1);
     }
     | expression PLUS expression
     {
@@ -381,10 +475,30 @@ expression:
     {
         $$ = make_node(CPP_NODE_EXPRESSION, "||", $1, $3);
     }
+    | NOT expression
+    {
+        $$ = make_node(CPP_NODE_EXPRESSION, "!", $2, NULL);
+    }
+    | MINUS expression %prec UMINUS
+    {
+        $$ = make_node(CPP_NODE_EXPRESSION, "NEG", $2, NULL);
+    }
+    | IDENTIFIER INCREMENT
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
+        $$ = make_node(CPP_NODE_EXPRESSION, "++", id, NULL);
+        free($1);
+    }
+    | IDENTIFIER DECREMENT
+    {
+        CPPNode *id = make_node(CPP_NODE_EXPRESSION, $1, NULL, NULL);
+        $$ = make_node(CPP_NODE_EXPRESSION, "--", id, NULL);
+        free($1);
+    }
     ;
 
 %%
 
-void yyerror(const char *message) {
-    fprintf(stderr, "C++ Parser error: %s\n", message);
+void yyerror(const char *s) {
+    fprintf(stderr, "C++ Parser Error: %s\n", s);
 }
