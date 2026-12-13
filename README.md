@@ -1,74 +1,307 @@
-# Lexora Compiler
+Lexora Compiler
 
-## Design and Implementation of a Mini Programming Language Compiler Using Flex and Bison
+A Multi-Language Compiler Project for C, C++, and Java
 
-Lexora is a Compiler Construction Lab project that aims to design and implement a mini programming language compiler using **Flex and Bison**. The project follows the language specification and requirements provided in the course project manual.
+Lexora is a Compiler Construction Lab project developed to demonstrate compiler design concepts through C, C++, and Java language support.
 
-The compiler performs lexical analysis, syntax analysis, abstract syntax tree construction, symbol table management, semantic analysis, and three-address code generation, paired with a backend interface and multi-language resources.
+The project combines compiler construction modules with a web-based coding interface. It aims to provide source code editing, compilation, execution, custom input handling, syntax analysis, semantic analysis, Abstract Syntax Tree (AST) construction, symbol table management, and Three-Address Code (TAC) generation.
 
----
+Features
 
-## Project Objectives
+Support for C, C++, and Java.
 
-- Implement a lexical analyzer using Flex.
-- Develop a parser using Bison.
-- Construct an Abstract Syntax Tree (AST).
-- Implement a symbol table with nested scope management.
-- Perform semantic analysis and error detection.
-- Generate Three-Address Code (TAC).
-- Provide backend integration and language support resources.
+Web-based code editor using Monaco Editor.
 
----
+Language selection.
 
-## Supported Language Features
+Custom input (stdin) support.
 
-### Data Types
-- `int`
-- `float`
-- `bool`
+Code compilation and execution.
 
-### Control Statements
-- `if`
-- `if-else`
-- `while`
+Syntax error reporting.
 
-### Operators
+Abstract Syntax Tree (AST) generation.
 
-| Category | Operators |
-| :--- | :--- |
-| **Arithmetic** | `+`, `-`, `*`, `/`, `%` |
-| **Relational** | `<`, `>`, `<=`, `>=`, `==`, `!=` |
-| **Logical** | `&&`, `\|\|`, `!` |
-| **Assignment** | `=` |
+Symbol table management.
 
-### Other Features
-- Variable declaration and assignment
-- Boolean literals (`true`, `false`)
-- Print statements
-- Nested blocks and scope management
-- Single-line and block comments
+Semantic analysis.
 
----
+Three-Address Code (TAC) generation.
 
-## Compiler Architecture
+Runtime execution support.
 
-```text
-Source Code
-    │
-    ▼
-Lexical Analyzer (Flex)
-    │
-    ▼
-Syntax Analyzer (Bison)
-    │
-    ▼
-Abstract Syntax Tree (AST)
-    │
-    ▼
-Symbol Table
-    │
-    ▼
-Semantic Analyzer
-    │
-    ▼
-Three-Address Code (TAC)
+Supported Languages
+
+Language
+
+Compiler
+
+C
+
+GCC
+
+C++
+
+G++
+
+Java
+
+Java Compiler (javac)
+
+Compiler Architecture
+
+The Lexora compiler follows these major stages:
+
+Lexical Analysis – Converts source code into tokens.
+
+Syntax Analysis – Checks source code against grammar rules.
+
+Abstract Syntax Tree – Represents the program structure.
+
+Symbol Table – Stores variable information and scope details.
+
+Semantic Analysis – Checks semantic errors.
+
+Three-Address Code Generation – Generates intermediate code.
+
+Runtime Execution – Executes the program and displays output.
+
+Technologies Used
+
+Frontend
+
+React.js
+
+Vite
+
+Monaco Editor
+
+JavaScript
+
+CSS
+
+Backend
+
+Node.js
+
+Express.js
+
+CORS
+
+Child Process Execution API
+
+Compiler Technologies
+
+C
+
+C++
+
+Java
+
+GCC / G++
+
+Flex
+
+Bison
+
+Development Tools
+
+MSYS2 UCRT64
+
+Visual Studio Code
+
+Git and GitHub
+
+Project Structure
+
+lexora-compiler/
+│
+├── frontend/
+│   └── src/
+│       └── App.jsx
+│
+├── backend/
+│   └── server.js
+│
+├── languages/
+│   ├── c/
+│   │   ├── ast/
+│   │   ├── lexer/
+│   │   ├── parser/
+│   │   ├── semantic/
+│   │   ├── symbol_table/
+│   │   └── tac/
+│   │
+│   ├── cpp/
+│   │   ├── ast/
+│   │   ├── lexer/
+│   │   ├── parser/
+│   │   ├── semantic/
+│   │   ├── symbol_table/
+│   │   └── tac/
+│   │
+│   └── java/
+│       ├── ast/
+│       ├── lexer/
+│       ├── parser/
+│       ├── semantic/
+│       ├── symbol_table/
+│       └── tac/
+│
+├── languages/runtime/
+│
+├── .gitignore
+└── README.md
+
+Development Environment
+
+The project is developed on Windows using MSYS2 UCRT64 and Visual Studio Code.
+
+Required software:
+
+Node.js and npm
+
+GCC and G++
+
+Java JDK
+
+Git
+
+MSYS2 UCRT64
+
+Verify the compiler installations:
+
+gcc --version
+g++ --version
+javac -version
+java -version
+node --version
+npm --version
+
+Installation and Setup
+
+1. Clone the Repository
+
+git clone https://github.com/sayma29/lexora-compiler.git
+cd lexora-compiler
+
+2. Setup Backend
+
+cd backend
+npm install
+node server.js
+
+The backend server runs at:
+
+http://127.0.0.1:5000
+
+3. Setup Frontend
+
+Open another terminal:
+
+cd frontend
+npm install
+npm run dev
+
+Open the frontend in your browser:
+
+http://localhost:5173
+
+Running the C Compiler Pipeline
+
+Build the C compiler from the repository root:
+
+gcc -std=gnu11 -Wall -Wextra \
+-o languages/c/c_compiler.exe \
+languages/c/lexer/c_lexer_main.c \
+languages/c/lexer/c_lexer.c \
+languages/c/parser/c_parser.tab.c \
+languages/c/ast/c_ast.c \
+languages/c/symbol_table/c_symbol_table.c \
+languages/c/semantic/c_semantic.c \
+languages/c/tac/c_tac.c \
+languages/runtime/runtime.c
+
+Run a test program:
+
+./languages/c/c_compiler.exe languages/c/parser/test_if_else.c
+
+Development Progress
+
+Module
+
+Status
+
+Project structure
+
+Completed
+
+React frontend
+
+Implemented
+
+Monaco code editor
+
+Implemented
+
+Backend API
+
+Implemented
+
+C native compilation and execution
+
+Working
+
+C Lexer and Parser integration
+
+Working
+
+C AST generation
+
+Working
+
+C Symbol Table
+
+Working
+
+C Semantic Analysis
+
+Working
+
+C TAC Generation
+
+Working
+
+C Runtime Execution
+
+Tested
+
+C++ compiler pipeline
+
+Integration and verification ongoing
+
+Java compiler pipeline
+
+Integration and verification ongoing
+
+Full frontend integration with Lexora pipelines
+
+In progress
+
+Final integration testing
+
+Pending
+
+Team Members
+
+Sayma Rahman
+
+Md Salman
+
+Repository
+
+Lexora Compiler – GitHub Repository
+
+Academic Project
+
+Developed as part of the Compiler Construction Lab course for the B.Sc. in Computer Science and Engineering program at Metropolitan University.
